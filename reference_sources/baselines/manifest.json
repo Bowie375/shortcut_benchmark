@@ -1,0 +1,155 @@
+[
+  {
+    "method": "alphaflow",
+    "repository": "snap-research/alphaflow",
+    "commit": "b0fef77d8bf16ac4257080c55542b3f6205a8d82",
+    "upstream_path": "LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/snap-research/alphaflow/b0fef77d8bf16ac4257080c55542b3f6205a8d82/LICENSE.txt",
+    "local_path": "reference_sources/baselines/alphaflow/LICENSE.txt",
+    "sha256": "dadbbf8e1de80e7289a854764e44c9c18d35c232c60ac1c7a6eeee87deb71d7b"
+  },
+  {
+    "method": "alphaflow",
+    "repository": "snap-research/alphaflow",
+    "commit": "b0fef77d8bf16ac4257080c55542b3f6205a8d82",
+    "upstream_path": "configs/loss/alphaflow.yaml",
+    "url": "https://raw.githubusercontent.com/snap-research/alphaflow/b0fef77d8bf16ac4257080c55542b3f6205a8d82/configs/loss/alphaflow.yaml",
+    "local_path": "reference_sources/baselines/alphaflow/configs/loss/alphaflow.yaml",
+    "sha256": "5dfa4adc5e9072d214f362787129d277e7850809681937a174435a2d215b0176"
+  },
+  {
+    "method": "alphaflow",
+    "repository": "snap-research/alphaflow",
+    "commit": "b0fef77d8bf16ac4257080c55542b3f6205a8d82",
+    "upstream_path": "infra/experiments/experiments-alphaflow.yaml",
+    "url": "https://raw.githubusercontent.com/snap-research/alphaflow/b0fef77d8bf16ac4257080c55542b3f6205a8d82/infra/experiments/experiments-alphaflow.yaml",
+    "local_path": "reference_sources/baselines/alphaflow/infra/experiments/experiments-alphaflow.yaml",
+    "sha256": "e145962712ddc842d44c349903b5f3a8e3a95eb2fb73c60aa7ce3335e1b0ba40"
+  },
+  {
+    "method": "alphaflow",
+    "repository": "snap-research/alphaflow",
+    "commit": "b0fef77d8bf16ac4257080c55542b3f6205a8d82",
+    "upstream_path": "src/training/loss.py",
+    "url": "https://raw.githubusercontent.com/snap-research/alphaflow/b0fef77d8bf16ac4257080c55542b3f6205a8d82/src/training/loss.py",
+    "local_path": "reference_sources/baselines/alphaflow/src/training/loss.py",
+    "sha256": "9f6d15bd0d31ac721d64dc08e9d12429f02980f0a07a9ba1d47d0f42abcfadd5"
+  },
+  {
+    "method": "imf",
+    "repository": "Lyy-iiis/imeanflow",
+    "commit": "bf60cd7cb653f6628e59d48034b333c5eba445e2",
+    "upstream_path": "LICENSE",
+    "url": "https://raw.githubusercontent.com/Lyy-iiis/imeanflow/bf60cd7cb653f6628e59d48034b333c5eba445e2/LICENSE",
+    "local_path": "reference_sources/baselines/imf/LICENSE",
+    "sha256": "5a6f4d755c46be03147d1b6cf16596ed79a8a51bda5889c124b9d389d4b43b10"
+  },
+  {
+    "method": "imf",
+    "repository": "Lyy-iiis/imeanflow",
+    "commit": "bf60cd7cb653f6628e59d48034b333c5eba445e2",
+    "upstream_path": "configs/default.py",
+    "url": "https://raw.githubusercontent.com/Lyy-iiis/imeanflow/bf60cd7cb653f6628e59d48034b333c5eba445e2/configs/default.py",
+    "local_path": "reference_sources/baselines/imf/configs/default.py",
+    "sha256": "137b32702ecba5d503f4a16c59cf53a28fc7ce0fff01ff17b5498787b59a0909"
+  },
+  {
+    "method": "imf",
+    "repository": "Lyy-iiis/imeanflow",
+    "commit": "bf60cd7cb653f6628e59d48034b333c5eba445e2",
+    "upstream_path": "configs/train_config.yml",
+    "url": "https://raw.githubusercontent.com/Lyy-iiis/imeanflow/bf60cd7cb653f6628e59d48034b333c5eba445e2/configs/train_config.yml",
+    "local_path": "reference_sources/baselines/imf/configs/train_config.yml",
+    "sha256": "8a6620e14274958084a005d342ab2bbc038df911beb8947d957cc314324b410e"
+  },
+  {
+    "method": "imf",
+    "repository": "Lyy-iiis/imeanflow",
+    "commit": "bf60cd7cb653f6628e59d48034b333c5eba445e2",
+    "upstream_path": "imf.py",
+    "url": "https://raw.githubusercontent.com/Lyy-iiis/imeanflow/bf60cd7cb653f6628e59d48034b333c5eba445e2/imf.py",
+    "local_path": "reference_sources/baselines/imf/imf.py",
+    "sha256": "8203e692a21f6e61e2b18d24579f85b3f04e6608a9fb419972e44718cebeb2f5"
+  },
+  {
+    "method": "meanflow",
+    "repository": "Gsunshine/py-meanflow",
+    "commit": "1f6d72d94247c8fdeb89489acca1a8007a6baf6c",
+    "upstream_path": "LICENSE",
+    "url": "https://raw.githubusercontent.com/Gsunshine/py-meanflow/1f6d72d94247c8fdeb89489acca1a8007a6baf6c/LICENSE",
+    "local_path": "reference_sources/baselines/meanflow/LICENSE",
+    "sha256": "37ea6e9c724977e696b7697555b621248eb263f397cc1bbe5067eda2c793d2d8"
+  },
+  {
+    "method": "meanflow",
+    "repository": "Gsunshine/py-meanflow",
+    "commit": "1f6d72d94247c8fdeb89489acca1a8007a6baf6c",
+    "upstream_path": "meanflow/models/meanflow.py",
+    "url": "https://raw.githubusercontent.com/Gsunshine/py-meanflow/1f6d72d94247c8fdeb89489acca1a8007a6baf6c/meanflow/models/meanflow.py",
+    "local_path": "reference_sources/baselines/meanflow/meanflow/models/meanflow.py",
+    "sha256": "59ba2e10401386958a404aaa55e9cf71bdcebd129489a3142a6e57d8608b0e17"
+  },
+  {
+    "method": "meanflow",
+    "repository": "Gsunshine/py-meanflow",
+    "commit": "1f6d72d94247c8fdeb89489acca1a8007a6baf6c",
+    "upstream_path": "meanflow/models/time_sampler.py",
+    "url": "https://raw.githubusercontent.com/Gsunshine/py-meanflow/1f6d72d94247c8fdeb89489acca1a8007a6baf6c/meanflow/models/time_sampler.py",
+    "local_path": "reference_sources/baselines/meanflow/meanflow/models/time_sampler.py",
+    "sha256": "51b56a141a6244d6b5f3c1491c58147e39a65e9e2b4f2f94330508b6e2c5ef1d"
+  },
+  {
+    "method": "meanflow",
+    "repository": "Gsunshine/py-meanflow",
+    "commit": "1f6d72d94247c8fdeb89489acca1a8007a6baf6c",
+    "upstream_path": "meanflow/scripts/cifar10_v0.sh",
+    "url": "https://raw.githubusercontent.com/Gsunshine/py-meanflow/1f6d72d94247c8fdeb89489acca1a8007a6baf6c/meanflow/scripts/cifar10_v0.sh",
+    "local_path": "reference_sources/baselines/meanflow/meanflow/scripts/cifar10_v0.sh",
+    "sha256": "a5bdafd17ea6c705a6bd936547761494fe7c41be469f74c94a026fd2870e9f05"
+  },
+  {
+    "method": "meanflow",
+    "repository": "Gsunshine/py-meanflow",
+    "commit": "1f6d72d94247c8fdeb89489acca1a8007a6baf6c",
+    "upstream_path": "meanflow/train_arg_parser.py",
+    "url": "https://raw.githubusercontent.com/Gsunshine/py-meanflow/1f6d72d94247c8fdeb89489acca1a8007a6baf6c/meanflow/train_arg_parser.py",
+    "local_path": "reference_sources/baselines/meanflow/meanflow/train_arg_parser.py",
+    "sha256": "864f11581ab253d217f50e6f894c0823c64a751b9b04fafb842e1f960c38b710"
+  },
+  {
+    "method": "shortcut",
+    "repository": "kvfrans/shortcut-models",
+    "commit": "601004348667094e1b71f30942199759412d4432",
+    "upstream_path": "LICENSE",
+    "url": "https://raw.githubusercontent.com/kvfrans/shortcut-models/601004348667094e1b71f30942199759412d4432/LICENSE",
+    "local_path": "reference_sources/baselines/shortcut/LICENSE",
+    "sha256": "b6949a2ed08b0515d08c9d17dde04854db54390aab3a78f146a7c572232f377d"
+  },
+  {
+    "method": "shortcut",
+    "repository": "kvfrans/shortcut-models",
+    "commit": "601004348667094e1b71f30942199759412d4432",
+    "upstream_path": "model.py",
+    "url": "https://raw.githubusercontent.com/kvfrans/shortcut-models/601004348667094e1b71f30942199759412d4432/model.py",
+    "local_path": "reference_sources/baselines/shortcut/model.py",
+    "sha256": "1aca06648b7b1eab9ac159a535680f163494ba31ff73fc77575dc6156a81868a"
+  },
+  {
+    "method": "shortcut",
+    "repository": "kvfrans/shortcut-models",
+    "commit": "601004348667094e1b71f30942199759412d4432",
+    "upstream_path": "targets_shortcut.py",
+    "url": "https://raw.githubusercontent.com/kvfrans/shortcut-models/601004348667094e1b71f30942199759412d4432/targets_shortcut.py",
+    "local_path": "reference_sources/baselines/shortcut/targets_shortcut.py",
+    "sha256": "adb2ac83febc1de012a7cdb713b9117d53616473ccd38f1104fd2475d8b1abc3"
+  },
+  {
+    "method": "shortcut",
+    "repository": "kvfrans/shortcut-models",
+    "commit": "601004348667094e1b71f30942199759412d4432",
+    "upstream_path": "train.py",
+    "url": "https://raw.githubusercontent.com/kvfrans/shortcut-models/601004348667094e1b71f30942199759412d4432/train.py",
+    "local_path": "reference_sources/baselines/shortcut/train.py",
+    "sha256": "ec4e574e6dd14e0e28520c5fe2e0c4e6bc522a0e3bd6fa847a09c3d1d3df01d3"
+  }
+]

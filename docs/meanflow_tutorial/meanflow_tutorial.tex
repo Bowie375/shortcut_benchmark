@@ -1,0 +1,1439 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=23mm,top=22mm,bottom=23mm,headheight=15pt]{geometry}
+\usepackage{fontspec}
+\usepackage{mathtools}
+\usepackage{unicode-math}
+\setmainfont{texgyrepagella}[Extension=.otf,UprightFont=*-regular,
+ BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,
+ BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setmonofont{DejaVu Sans Mono}[Scale=0.78]
+\setmathfont{texgyrepagella-math.otf}
+\usepackage{graphicx,booktabs,tabularx,array}
+\usepackage[most]{tcolorbox}
+\usepackage{enumitem,listings,fancyhdr,microtype,xcolor}
+\usepackage{needspace}
+\usepackage{hyperref}
+\usepackage{xurl}
+\usepackage{bookmark}
+\renewcommand{\refname}{Primary sources}
+\definecolor{navy}{HTML}{244B70}
+\definecolor{teal}{HTML}{007F79}
+\definecolor{orange}{HTML}{D57026}
+\definecolor{lightblue}{HTML}{F1F5F9}
+\hypersetup{colorlinks=true,linkcolor=navy,citecolor=teal,urlcolor=teal,
+ pdftitle={Understanding MeanFlow: Average Velocity, JVP, Curricula, and Related Methods},
+ pdfauthor={Reliable Shortcuts contributors}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{navy}UNDERSTANDING MEANFLOW}
+\fancyhead[R]{\small\sffamily A mathematical tutorial}
+\fancyfoot[L]{\footnotesize\sffamily Reliable Shortcuts}
+\fancyfoot[R]{\small\sffamily\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+\setlength{\emergencystretch}{2em}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\linespread{1.035}
+\setlist{nosep,leftmargin=1.6em,topsep=4pt}
+\setcounter{tocdepth}{1}
+\numberwithin{equation}{section}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\sg}{\operatorname{sg}}
+\newcommand{\JVP}{\operatorname{JVP}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\vc}{v_{\mathrm c}}
+\newcommand{\Dt}{D_t}
+\newcommand{\topic}[1]{\Needspace{8\baselineskip}\section{#1}}
+\newtcolorbox{idea}[1]{enhanced,breakable,colback=lightblue,colframe=navy,
+ boxrule=0.5pt,arc=1mm,left=9pt,right=9pt,top=6pt,bottom=6pt,
+ title={#1},fonttitle=\sffamily\bfseries,coltitle=white,colbacktitle=navy,
+ before skip=9pt,after skip=9pt}
+\newtcolorbox{careful}[1]{enhanced,breakable,colback=orange!4,colframe=orange,
+ boxrule=0.5pt,arc=1mm,left=9pt,right=9pt,top=6pt,bottom=6pt,
+ title={#1},fonttitle=\sffamily\bfseries,coltitle=black,colbacktitle=orange!18,
+ before skip=9pt,after skip=9pt}
+\lstset{language=Python,basicstyle=\ttfamily\small,
+ keywordstyle=\color{navy}\bfseries,commentstyle=\color{teal},
+ stringstyle=\color{orange},showstringspaces=false,breaklines=true,
+ frame=single,rulecolor=\color{navy!25},backgroundcolor=\color{lightblue},
+ framesep=7pt,columns=fullflexible,keepspaces=true,aboveskip=10pt,belowskip=10pt}
+\graphicspath{{figures/}}
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\vspace*{15mm}
+{\sffamily\color{teal}\large RELIABLE SHORTCUTS \enspace / \enspace READING COMPANION\par}
+\vspace{10mm}
+{\sffamily\bfseries\color{navy}\fontsize{32}{38}\selectfont Understanding\\MeanFlow\par}
+\vspace{6mm}
+{\sffamily\Large Average velocity, JVP, time sampling,\\curriculum learning, and related methods\par}
+\vspace{13mm}
+\begin{idea}{The central question}
+How can one neural-network evaluation replace many small steps along a
+generative ordinary differential equation?
+\end{idea}
+\vspace{5mm}
+This tutorial develops the answer from calculus and probability. It explains
+the original MeanFlow construction before examining the experimental
+adaptation, Shortcut Models, AlphaFlow, and improved Mean Flows (iMF).
+
+The exposition includes original geometric illustrations, a fully solvable
+Gaussian example, explicit derivatives, annotated pseudocode, and numerical
+checks. Formulas use one consistent direction of time throughout.
+\vfill
+\textbf{Prerequisites:} derivatives, vectors, the chain rule, and elementary
+expectation. ODEs and flow matching are introduced here. Appendix~\ref{app:variance}
+contains optional matrix calculations.
+
+\textbf{Scope:} an explanatory document, not a new experiment or a claim to
+have reproduced the cited methods. Our existing experiment code and results
+are not changed by this tutorial.
+
+{\sffamily\color{navy}Prepared 5 December 2026. Primary-source versions and
+implementation references appear at the end.\par}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+\pagenumbering{roman}
+\tableofcontents
+\vfill
+\begin{idea}{Suggested reading routes}
+For your three immediate questions, read Sections~\ref{sec:answers},
+\ref{sec:jvp}, and~\ref{sec:time}. For the complete MeanFlow argument, read
+Sections~\ref{sec:background}--\ref{sec:training} in order. Section~\ref{sec:related}
+isolates the formulas that distinguish related works.
+\end{idea}
+
+\clearpage
+\pagenumbering{arabic}
+\topic{Your three questions, answered directly}\label{sec:answers}
+\subsection{Why did our implementation change the time sampler?}
+We wanted to study whether a model should encounter short temporal jumps
+before longer ones. Dividing jump lengths into bins gave the experiment a
+simple control: change the probability of selecting each bin during training.
+For comparison, even the condition named \emph{MeanFlow} used those same bins,
+with fixed probabilities.
+
+This was a choice for the curriculum experiment. It is \textbf{not required
+by the MeanFlow identity, not a prerequisite for JVP, and not a demonstrated
+GPU-memory necessity}. It also changes the baseline: a faithful original
+sampler should have been retained as an additional control.
+
+The sampler decides which questions the network practices: a jump from
+time 0.9 to 0.8 and a jump from 0.9 to 0.1 are different training tasks.
+Section~\ref{sec:time} makes this precise.
+
+\subsection{What does curricula mean?}
+\emph{Curriculum} is singular; \emph{curricula} is plural. In machine learning,
+a curriculum is a rule for changing what the model practices as training
+progresses. An easy-to-hard curriculum might teach small jumps first and then
+increase exposure to large jumps. The terminology comes from curriculum
+learning~\cite{bengio}.
+
+This is a \textbf{training schedule}, not the sequence of denoising steps used
+to generate one image. A model trained with a curriculum can still generate
+with one step. Original MeanFlow can be trained without a curriculum.
+
+\subsection{What is JVP?}
+A \emph{Jacobian-vector product} asks: if the inputs to a function move a
+little in a specified direction, how does its output change?
+\[
+ \JVP_f(a;b)=J_f(a)b
+ =\left.\frac{d}{d\delta}f(a+\delta b)\right|_{\delta=0}.
+\]
+MeanFlow needs the change in average velocity as both the state and the
+terminal time move along a flow trajectory. One JVP computes that combined
+directional derivative without explicitly constructing a huge Jacobian.
+
+\begin{idea}{Three separate decisions}
+\textbf{MeanFlow identity:} which mathematical field should be learned?\\
+\textbf{Time sampler / curriculum:} which time intervals are emphasized?\\
+\textbf{JVP:} how is the required derivative evaluated?
+
+Changing one does not automatically change the other two.
+\end{idea}
+
+\topic{From images to a generative ODE}\label{sec:background}
+\subsection{Notation and direction of time}
+An image can be treated as a vector in $\R^d$. For CIFAR-10,
+$d=32\cdot32\cdot3=3072$. The equations apply to pixels or latent
+representations; no particular neural-network architecture is assumed.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+Symbol & Meaning\\
+\midrule
+$x$ & A clean training image, sampled from $p_{\mathrm{data}}$.\\
+$\epsilon$ & An independent standard Gaussian noise sample.\\
+$t$ & Current time; $t=0$ is data and $t=1$ is noise.\\
+$r$ & Earlier destination time, $0\leq r\leq t$.\\
+$h=t-r$ & Positive length of a backward jump.\\
+$z_t$ & State at time $t$; the construction of the path matters.\\
+$\vc$ & Conditional velocity from a sampled data--noise pair.\\
+$v(z,t)$ & Marginal, instantaneous velocity of the generative ODE.\\
+$u(z,r,t)$ & Velocity averaged along the ODE trajectory over $[r,t]$.\\
+$\theta$ & Trainable network parameters.\\
+$\sg(a)$ & Same forward value as $a$, with zero backward derivative.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Generation starts at $z_1\sim\mathcal N(0,I)$ and moves toward time $0$.
+This explains the subtraction signs in all sampling formulas below.
+Shortcut Models originally uses the opposite time orientation; its equations
+are converted here to avoid switching conventions halfway through.
+
+\subsection{Conditional interpolation and its velocity}
+During training, a noisy image can be constructed directly:
+\begin{equation}\label{eq:interpolation}
+ z_t=(1-t)x+t\epsilon,\qquad \vc=\frac{d z_t}{dt}=\epsilon-x.
+\end{equation}
+For a fixed pair $(x,\epsilon)$, this is a straight line and its velocity is
+constant. No ODE solver is needed to create this training example.
+
+Different pairs can produce the same $z_t$. A network that observes only
+$(z_t,t)$ cannot know which pair was chosen. Under ordinary squared-error
+regression, its optimal prediction is the conditional mean:
+\begin{equation}\label{eq:marginal}
+ v(z,t)=\E[\epsilon-x\mid z_t=z,t].
+\end{equation}
+The word \emph{conditional} in conditional velocity refers to the sampled
+endpoints, not to class labels or a text prompt.
+
+\subsection{Why conditional flow matching learns the marginal field}
+At a fixed $(z,t)$, write $\vc=v+\xi$ with
+$\E[\xi\mid z,t]=0$. For a prediction $f=f(z,t)$,
+\begin{align}
+ \E[\norm{f-\vc}^2\mid z,t]
+ &=\E[\norm{f-v-\xi}^2\mid z,t]\notag\\
+ &=\norm{f-v}^2+\E[\norm{\xi}^2\mid z,t].
+ \label{eq:orthogonality}
+\end{align}
+The cross term vanishes. The second term does not depend on $f$, so minimizing
+the sampled regression loss learns $v$. This is the basic
+conditional-flow-matching argument~\cite{fm,guide}:
+\begin{equation}\label{eq:fm}
+ \mathcal L_{\mathrm{FM}}
+ =\E_{t,x,\epsilon}\norm{v_\theta((1-t)x+t\epsilon,t)-(\epsilon-x)}^2.
+\end{equation}
+This exact least-squares argument should not be automatically extended to
+arbitrary error-dependent robust weights; those change the estimating equation.
+
+\subsection{The ODE and the cost of numerical integration}
+The marginal field defines
+\begin{equation}
+ \frac{d z_t}{dt}=v(z_t,t),\qquad
+ z_r=z_t-\int_r^t v(z_\tau,\tau)\,d\tau.
+ \label{eq:ode}
+\end{equation}
+Under appropriate regularity, this ODE transports the interpolation marginals.
+The connection is the continuity equation
+$\partial_t p_t+\nabla_z\cdot(p_t v)=0$: the velocity moves probability mass.
+
+Euler approximates a backward step by
+\[
+ z_{t-h}^{\mathrm{Euler}}=z_t-hv_\theta(z_t,t).
+\]
+It assumes the velocity at the beginning is representative of the whole
+interval. Small steps can make this accurate; a single large step can fail
+even when the instantaneous velocity network is exact.
+
+\begin{careful}{Two paths that should not be confused}
+The straight training interpolation for a particular pair $(x,\epsilon)$ and
+the trajectory generated by the marginal ODE are generally different.
+Conditional paths being straight does \textbf{not} make the marginal ODE
+straight. MeanFlow averages along the latter.
+\end{careful}
+
+\subsection{A fully solvable example: one-step Euler can collapse}
+Take one scalar image coordinate:
+$x\sim\mathcal N(0,4)$ and $\epsilon\sim\mathcal N(0,1)$, independently.
+The second parameter here is variance. From~\eqref{eq:interpolation},
+\[
+ S(t)=\Var(z_t)=4(1-t)^2+t^2.
+\]
+Joint Gaussian conditioning gives
+\begin{equation}
+ v(z,t)=\frac{\Cov(\epsilon-x,z_t)}{\Var(z_t)}z
+       =\frac{5t-4}{S(t)}z.
+ \label{eq:gaussian_v}
+\end{equation}
+Because $S'(t)=2(5t-4)$, solving the scalar ODE gives the exact flow map
+\begin{equation}
+ \Phi_{r\leftarrow t}(z)=\sqrt{\frac{S(r)}{S(t)}}z.
+ \label{eq:gaussian_flow}
+\end{equation}
+Indeed, differentiating $\sqrt{S(t)}$ verifies this solution directly.
+Consequently, $\Phi_{0\leftarrow1}(z)=2z$, which transforms variance $1$
+into variance $4$ as desired.
+
+At $t=1$, however, $v(z,1)=z$. A single exact-velocity Euler step produces
+$z_0^{\mathrm{Euler}}=z_1-v(z_1,1)=0$ for \emph{every} noise sample.
+The failure comes from integration, even with no neural approximation error.
+
+\begin{center}
+ \includegraphics[width=\linewidth]{gaussian_example.pdf}
+ \par\small\textit{An original analytic teaching example, not a CIFAR-10 result.
+ The dotted chord connects the correct endpoints; its interior is not the ODE path.}
+\end{center}
+This example explains why an objective optimized for instantaneous velocities
+does not by itself train a good one-step generator. It does not establish the
+cause of any particular failure in our learned image models.
+
+\topic{MeanFlow: learning the average velocity}\label{sec:identity}
+\subsection{Replace the integral by a learned quantity}
+For a fixed ODE trajectory passing through $z_t$, define
+\begin{equation}\label{eq:average}
+ u(z_t,r,t)
+ =\frac{1}{t-r}\int_r^t v(z_\tau,\tau)\,d\tau
+ =\frac{z_t-\Phi_{r\leftarrow t}(z_t)}{t-r}.
+\end{equation}
+This is a vector average of velocity, not an average speed or an average
+image. Rearranging gives the exact endpoint:
+\begin{equation}\label{eq:meanflow_sample}
+ z_r=z_t-(t-r)u(z_t,r,t).
+\end{equation}
+MeanFlow learns this two-time field~\cite{meanflow}. If $u_\theta$ accurately
+approximates $u$ for a large interval, one network call can replace many
+instantaneous-velocity evaluations.
+
+\begin{center}
+ \includegraphics[width=0.92\linewidth]{velocity_geometry.pdf}
+ \par\small\textit{A separate two-dimensional example:
+ $v(z)=(\pi/2)(-z^{(2)},z^{(1)})$.
+ The exact backward path is a quarter-circle.
+ Instantaneous velocity gives a tangent; average velocity gives its endpoint chord.}
+\end{center}
+
+The definition does not specify which training image a noise sample must map
+to. A deterministic flow creates its own coupling between the noise and data
+distributions.
+
+\subsection{Derive the MeanFlow identity, one calculus step at a time}
+Temporarily follow one fixed trajectory and keep $r$ fixed. Multiply
+\eqref{eq:average} by the interval length:
+\begin{equation}\label{eq:displacement}
+ (t-r)u(z_t,r,t)=\int_r^t v(z_\tau,\tau)\,d\tau.
+\end{equation}
+Differentiate as $t$ moves along that same trajectory. The product rule gives
+\[
+ \frac{d}{dt}[(t-r)u]
+ =\underbrace{\frac{d(t-r)}{dt}}_{1}u
+  +(t-r)\frac{d}{dt}u.
+\]
+The fundamental theorem of calculus gives
+\[
+ \frac{d}{dt}\int_r^t v(z_\tau,\tau)\,d\tau=v(z_t,t).
+\]
+Equating the two derivatives produces
+\begin{equation}\label{eq:mf_identity}
+ \boxed{u(z_t,r,t)=v(z_t,t)-(t-r)\Dt u(z_t,r,t).}
+\end{equation}
+The symbol $\Dt$ means the total derivative along the marginal flow while
+holding the destination time $r$ fixed.
+
+\begin{idea}{Why this helps training}
+Direct supervision with~\eqref{eq:average} would require the unknown trajectory
+integral. Equation~\eqref{eq:mf_identity} replaces that integral with a
+velocity and a derivative of the field being learned. The identity is exact;
+approximations enter when we build the trainable objective.
+\end{idea}
+
+\subsection{Expand the total derivative}
+The function $u$ has three inputs: state $z$, destination time $r$, and current
+time $t$. The chain rule therefore gives
+\begin{align}
+ \Dt u
+ &=J_z u\,\frac{dz_t}{dt}
+   +\partial_r u\,\frac{dr}{dt}
+   +\partial_t u\,\frac{dt}{dt}\notag\\
+ &=J_z u\,v(z_t,t)+\partial_t u.
+ \label{eq:material}
+\end{align}
+Here $J_z u\in\R^{d\times d}$ is the Jacobian with respect to the state.
+The $\partial_r u$ term is multiplied by zero.
+
+Taking only $\partial_t u$ is incorrect: the input image is moving too.
+Differentiating with $r=t-h$ and holding $h$ fixed is also incorrect for this
+identity: it would make $dr/dt=1$. Section~\ref{sec:jvp} shows how to specify
+the correct direction.
+
+\subsection{The diagonal limit and sufficiency}
+For a smooth field,
+\[
+ \lim_{r\uparrow t}u(z_t,r,t)=v(z_t,t).
+\]
+The average over an infinitesimal interval becomes the instantaneous velocity.
+In a network, $u_\theta(z,t,t)$ provides a diagonal prediction without dividing
+by zero.
+
+Conversely, suppose a smooth bounded field satisfies
+$u+(t-r)\Dt u=v$ along every relevant trajectory. Integrating
+\[
+ \frac{d}{dt}[(t-r)u]=v
+\]
+from $r$ to $t$ recovers~\eqref{eq:displacement}: the lower endpoint term is
+$0\cdot u(z_r,r,r)=0$. Bounded behavior near the diagonal rules out an
+arbitrary nonzero integration constant divided by $t-r$.
+
+This is a statement about the exact field and full-domain identity. A
+finite-capacity model trained on finitely many intervals does not acquire an
+automatic guarantee of exact transport.
+
+\subsection{Check the Gaussian example by hand}
+Using~\eqref{eq:gaussian_flow},
+\[
+ u(z,r,t)=\frac{1-\sqrt{S(r)/S(t)}}{t-r}z.
+\]
+At $z_1=1$, $r=0$, $t=1$, this gives $u=-1$, while $v=1$.
+Along the trajectory $z_t=\sqrt{S(t)}$,
+\[
+ u(z_t,0,t)=\frac{\sqrt{S(t)}-2}{t},\qquad
+ \left.\Dt u\right|_{t=1}=2.
+\]
+Thus the MeanFlow identity reads $-1=1-1\cdot2$. Sampling gives
+$z_0=1-(-1)=2$, the correct endpoint. Average and instantaneous velocity
+can even have opposite signs.
+
+\topic{JVP: the derivative MeanFlow actually needs}\label{sec:jvp}
+\subsection{From a scalar derivative to a Jacobian}
+For $f:\R^n\to\R^m$, the Jacobian has entries
+$[J_f(a)]_{ij}=\partial f_i/\partial a_j$. A small input displacement obeys
+\[
+ f(a+\delta b)=f(a)+\delta J_f(a)b+O(\delta^2).
+\]
+Thus $J_f(a)b$ is one directional derivative, with an $m$-dimensional output.
+It does not require every column of $J_f$ to be stored separately.
+
+For MeanFlow, combine the inputs into $a=(z,r,t)\in\R^{d+2}$:
+\begin{equation}\label{eq:jvp_blocks}
+ \underbrace{[\,J_z u\ \ \partial_r u\ \ \partial_t u\,]}_{d\times(d+2)}
+ \begin{bmatrix}v\\0\\1\end{bmatrix}
+ =J_z u\,v+\partial_t u=\Dt u.
+\end{equation}
+The entries of the tangent have concrete meanings:
+\begin{itemize}
+\item $v$: move the state along the trajectory;
+\item $0$: keep the destination time $r$ unchanged;
+\item $1$: increase the current time at unit rate.
+\end{itemize}
+The derivative points toward increasing time even though \emph{generation}
+runs backward. The sampling formula already accounts for that by subtracting
+the displacement.
+
+\subsection{A small example with the full matrix visible}
+Consider
+\[
+ f(z,r,t)=
+ \begin{bmatrix}z_1^2+t z_2+r\\\sin z_1+r t\end{bmatrix}.
+\]
+With input order $(z_1,z_2,r,t)$,
+\[
+ J_f=
+ \begin{bmatrix}
+  2z_1&t&1&z_2\\
+  \cos z_1&0&t&r
+ \end{bmatrix}.
+\]
+At $z=(2,3)$, $r=0.2$, $t=0.7$, and state tangent $v=(1,-2)$,
+\begin{align}
+ \JVP_f((z,r,t);(v,0,1))
+ &=\begin{bmatrix}
+ 4&0.7&1&3\\ \cos2&0&0.7&0.2
+ \end{bmatrix}
+ \begin{bmatrix}1\\-2\\0\\1\end{bmatrix}\notag\\
+ &=\begin{bmatrix}5.6\\\cos2+0.2\end{bmatrix}
+ \approx\begin{bmatrix}5.6\\-0.21614684\end{bmatrix}.
+\end{align}
+Every term in the matrix product has a role. The final column supplies the
+explicit time derivative; omitting it gives the wrong answer.
+
+\subsection{How automatic differentiation computes it}
+A forward-mode JVP propagates each operation's value and its directional
+derivative. For $y=a^2$, it propagates $\dot y=2a\dot a$; for
+$y=ab$, $\dot y=\dot a\,b+a\,\dot b$. Chaining these local rules yields the
+network's directional derivative without perturbing inputs numerically.
+
+This differs from a finite difference:
+\[
+ J_f(a)b\approx\frac{f(a+\delta b)-f(a-\delta b)}{2\delta}.
+\]
+Finite differences are useful for checking a tiny example, but introduce
+step-size and cancellation errors. MeanFlow's JVP is automatic
+differentiation, not a finite-difference approximation.
+
+A vector-Jacobian product (VJP), common in backpropagation, computes
+$c^\top J_f$ for an \emph{output} direction $c$. A JVP computes $J_f b$ for an
+\emph{input} direction $b$. They are different linear-algebra operations.
+Training can use JVP for input derivatives and ordinary reverse-mode
+backpropagation for parameter gradients.
+
+\Needspace{24\baselineskip}
+\subsection{A minimal PyTorch calculation}
+\begin{lstlisting}
+import torch
+torch.set_default_dtype(torch.float64)
+
+def f(z, r, t):
+    return torch.stack([
+        z[0]**2 + t*z[1] + r,
+        torch.sin(z[0]) + r*t,
+    ])
+
+z = torch.tensor([2.0, 3.0])
+r, t = torch.tensor(0.2), torch.tensor(0.7)
+v = torch.tensor([1.0, -2.0])
+value, derivative = torch.func.jvp(
+    f, (z, r, t), (v, torch.zeros_like(r), torch.ones_like(t))
+)
+# derivative = tensor([5.6000, -0.2161])
+\end{lstlisting}
+The tangent vector is supplied as an argument. JVP does not differentiate a
+formula for $v$ to produce an extra $dv/dt$ term: it evaluates the Jacobian
+action in the specified local direction.
+
+\subsection{What if the network embeds $(t,h)$ instead of $(r,t)$?}
+Let $h=t-r$ and write $u(z,r,t)=g(z,t,h)$. Holding $r$ fixed gives
+$dh/dt=1$, hence
+\begin{equation}
+ \Dt u=J_z g\,v+\partial_t g+\partial_h g.
+ \label{eq:time_embedding}
+\end{equation}
+If the wrapper accepts $(z,r,t)$ and computes $h=t-r$ internally, tangent
+$(v,0,1)$ automatically includes both time terms. If JVP is applied directly
+to $g(z,t,h)$, the correct tangent is $(v,1,1)$.
+
+\begin{careful}{Four common implementation mistakes}
+Using only $\partial_tu$; moving $r$ when the identity holds it fixed;
+detaching the internally computed gap before the input derivative; or
+confusing the input derivative with a parameter gradient. The target's
+parameter gradient is stopped \emph{after} the required input JVP is computed.
+\end{careful}
+
+\topic{Turn the identity into a trainable algorithm}\label{sec:training}
+\subsection{Exact fields versus available training quantities}
+The exact identity uses the unknown marginal velocity $v$ and the derivative
+of the exact average field $u$. Original MeanFlow substitutes the sampled
+$\vc=\epsilon-x$ and derivatives of its current network~\cite{meanflow}.
+Define
+\begin{align}
+ d_\theta&=\JVP_{u_\theta}((z_t,r,t);(\vc,0,1)),\\
+ y_\theta&=\vc-(t-r)d_\theta,\label{eq:target}\\
+ \mathcal L_{\mathrm{MF}}
+ &=\E\norm{u_\theta(z_t,r,t)-\sg(y_\theta)}^2.
+ \label{eq:mf_loss}
+\end{align}
+Neither an exact ODE trajectory nor its integral is explicitly evaluated
+during this update. The training state $z_t$ is created by interpolation.
+
+Why can the conditional velocity be used at all? For fixed $(z,r,t)$ and
+fixed network, the target is affine in $\vc$, so
+\begin{equation}
+ \E[y_\theta\mid z,r,t]
+ =v-(t-r)(J_z u_\theta\,v+\partial_tu_\theta).
+ \label{eq:target_expectation}
+\end{equation}
+Here the time sampler does not use the hidden endpoint pair once $t$ is
+given. The expected target is sensible, but the sampled target is still noisy
+and network-dependent. This is subtler than ordinary fixed-target regression;
+it is a motivation for iMF, not a proof of zero training loss.
+
+\subsection{Stop-gradient changes the optimization problem}
+The operation $\sg(a)$ equals $a$ during the forward pass and has derivative
+zero during the backward pass. For one unweighted example, let
+$e=u_\theta-y_\theta$. The implemented update uses
+\begin{equation}\label{eq:semi}
+ \nabla_\theta \ell
+ =2\left(\frac{\partial u_\theta}{\partial\theta}\right)^\top e.
+\end{equation}
+It excludes the derivative of $y_\theta$. Without the stop, a further term
+$-2(\partial_\theta y_\theta)^\top e$ appears, involving derivatives through
+the input JVP. Those can include mixed second derivatives.
+
+This is often called a \emph{semi-gradient}: the target is frozen for the
+current update, although its value is refreshed using the changing network.
+The scalar loss value can therefore be misleading if interpreted as an
+ordinary supervised-learning loss against fixed labels.
+
+\begin{idea}{A numerical illustration}
+Let $u_\theta(z,r,t)=\theta z+t^2+r$. At
+$\theta=0.3,z=1.2,r=0.1,t=0.8,\vc=-0.7$, the target is
+$y_\theta=\vc-0.7(\theta\vc+1.6)$.
+The stopped-target parameter derivative of the squared loss is $6.6552$.
+Differentiating through the target instead gives $3.93766$.
+These are different training algorithms, despite identical forward loss values.
+\end{idea}
+
+\Needspace{28\baselineskip}
+\subsection{Annotated training pseudocode}
+Below, the model accepts $(z,r,t)$, predicts an image-shaped velocity, and is
+deterministic for this example. Time tensors have one entry per batch item.
+The explicit separate-forward pattern is also described by the author's
+PyTorch repository~\cite{mfcode}.
+\begin{lstlisting}
+# x: [B,C,H,W]; r,t: [B], sampled with 0 <= r <= t <= 1
+h = (t - r).reshape(-1, 1, 1, 1)
+time = t.reshape(-1, 1, 1, 1)
+eps = torch.randn_like(x)
+z = (1 - time)*x + time*eps
+vc = eps - x
+
+prediction = model(z, r, t)       # retains parameter gradients
+with torch.no_grad():
+    _, dudt = torch.func.jvp(
+        model, (z, r, t),
+        (vc, torch.zeros_like(r), torch.ones_like(t))
+    )
+    target = vc - h*dudt
+
+error2 = (prediction - target).square().flatten(1).sum(1)
+weight = (error2.detach() + 1e-3).pow(-p)
+loss = (weight * error2).mean()
+optimizer.zero_grad()
+loss.backward()
+optimizer.step()
+\end{lstlisting}
+Forward-mode JVP still computes input derivatives under
+$\mathtt{torch.no\_grad()}$; that context disables reverse-mode graph tracking.
+There is no full Jacobian in this code. Stochastic dropout requires care:
+separate calls must be consistent about the random masks. Our small backbone
+has no dropout.
+
+\subsection{Adaptive loss weighting is another independent choice}
+For one sample with squared error $s=\norm{e}^2$, use
+\begin{equation}\label{eq:robust}
+ \ell=\sg\!\left((s+c)^{-p}\right)s,\qquad c>0.
+\end{equation}
+Large-error examples receive smaller relative weights for $p>0$.
+Both the regression target and this weight are stopped. The original CIFAR
+recipe uses $p=0.75$; our project uses $p=0.5$.
+
+Reduction convention matters. With $d$ image dimensions and mean squared
+error $m$, $s=dm$, and
+\begin{equation}\label{eq:loss_scale}
+ \frac{dm}{(dm+c)^p}
+ =d^{\,1-p}\frac{m}{(m+c/d)^p}.
+\end{equation}
+Consequently, replacing sum by mean while keeping $c$ unchanged changes
+the effective smoothing constant. Our loss change is not merely an
+irrelevant constant factor.
+
+\subsection{Sampling: no JVP is needed}
+For one step, draw noise and evaluate
+\[
+ \widehat x=\epsilon-u_\theta(\epsilon,0,1).
+\]
+For several steps, choose $1=t_0>t_1>\cdots>t_N=0$ and repeat
+\[
+ z_{t_{i+1}}=z_{t_i}-(t_i-t_{i+1})
+ u_\theta(z_{t_i},t_{i+1},t_i).
+\]
+One interval uses one model evaluation. This explains the term
+\emph{1-NFE}: one neural function evaluation at generation time.
+The extra derivative work is part of training, not one-step inference.
+
+Although the update resembles Euler, its output is an average velocity
+conditioned on the entire interval. Applying a standard instantaneous-field
+Heun formula to that output would require a separate justification.
+
+For an exact starting state and an approximation error $\delta u$,
+the one-jump endpoint error is $-h\,\delta u$. This local relation does not
+bound the total distribution error of a learned multi-step generator; later
+states may themselves be inaccurate or outside the training distribution.
+
+\topic{Time sampling and curriculum learning}\label{sec:time}
+\subsection{The training distribution is part of the method}
+Write the objective schematically as
+\begin{equation}
+ \mathcal L_q(\theta)=\E_{(r,t)\sim q}\E_{x,\epsilon}
+ [\,\ell(\theta;x,\epsilon,r,t)\,].
+ \label{eq:q}
+\end{equation}
+Changing $q$ changes the relative importance of intervals. Even if a
+hypothetical exact field satisfies the identity everywhere, a finite network
+with finite training must allocate capacity and optimization effort.
+There is no reason for all choices of $q$ to give the same learned generator.
+
+\subsection{Original CIFAR-10 sampler}
+The original paper recipe and author-provided version-0 sampler use
+logit-normal draws~\cite{meanflow,mfsampler}. In equations,
+\[
+ a=\sigma(\eta_1),\quad b=\sigma(\eta_2),\qquad
+ \eta_1,\eta_2\overset{\mathrm{iid}}{\sim}\mathcal N(-2,2^2),
+\]
+\[
+ t=\max(a,b),\qquad r=\min(a,b),\qquad
+ \sigma(\eta)=\frac{1}{1+\exp(-\eta)}.
+\]
+For 25\% of examples, set $r=t$ after ordering; the off-diagonal ratio
+is 75\%. These numbers refer to \textbf{CIFAR-10}. The paper's ImageNet recipe
+uses different time-sampling parameters and a different diagonal ratio.
+The author's later version-1 configuration is also distinct from version 0.
+
+\subsection{Our project's fixed-bin sampler}
+Our implementation selects a bin upper bound
+\[
+ b_i\in\{1/16,\ 1/8,\ 1/4,\ 1/2,\ 1\},
+\]
+then samples
+\begin{equation}\label{eq:project_sampler}
+ i\sim p,\qquad h\sim U[b_i/2,b_i],\qquad
+ t\sim U[h,1],\qquad r=t-h.
+\end{equation}
+These are \emph{continuous} intervals inside bins, not five fixed jump lengths.
+For the fixed baseline, $p_i=1/5$. Equal bin probabilities do not imply a
+uniform density over $h$, because the bins have different widths.
+
+A separately selected 25\% of each batch uses $r=t$ with uniform $t$.
+Thus matching the diagonal fraction does not match the diagonal \emph{time
+distribution}: the reference sampler uses the ordered maximum.
+
+\begin{center}
+ \includegraphics[width=\linewidth]{time_sampling.pdf}
+ \par\small\textit{Original sampler versus our fixed-bin sampler.
+ The left plot excludes diagonal samples and measures probability per unit
+ $\log_{10}h$, not per unit $h$. Curves use 500,000 simulated draws with seed 7;
+ they are sampler illustrations, not training or generation results.}
+\end{center}
+
+Our smallest nonzero training gap is $1/32$. A 64-NFE uniform sampler queries
+$h=1/64$, which lies between the separately supervised diagonal and the
+smallest positive gap. That evaluation tests generalization across gap
+lengths; it is not directly covered by the off-diagonal training distribution.
+
+\begin{careful}{What motivated the change, and what it costs}
+Bins made it straightforward to control exposure to short and long jumps.
+That served the project hypothesis, but it replaced the original control.
+The defensible label is \emph{MeanFlow objective with project time sampling},
+not a reproduction of the original MeanFlow training recipe.
+\end{careful}
+
+\subsection{Could importance weighting make samplers equivalent?}
+For a fixed integrand and sufficient support, the elementary identity is
+\[
+ \E_{q}\left[\frac{p(r,t)}{q(r,t)}\ell(r,t)\right]
+ =\E_{p}[\ell(r,t)].
+\]
+It requires $q>0$ wherever $p$ assigns mass. Distributions with diagonal
+atoms need their discrete mass ratios treated separately.
+Our project did not apply such corrections, and its missing positive gaps
+below $1/32$ violate the required support for recovering the full original
+distribution this way.
+
+For a curriculum, deliberately changing the objective can be the point.
+Importance correction is not automatically desirable; it would remove the
+intended change in expected weighting.
+
+\subsection{What a curriculum changes}
+Let $k$ denote the optimizer step. A sampling curriculum replaces a fixed
+$q$ with $q_k$:
+\[
+ \mathcal L_k(\theta)=\E_{(r,t)\sim q_k,x,\epsilon}\ell_\theta.
+\]
+A loss-weighting curriculum keeps the sampler fixed but changes a weight
+$w_k(r,t)$. An objective curriculum changes the target or loss formula itself.
+All three change training, but they are not interchangeable implementations.
+
+Why try short jumps first? If the derivative estimate has error $\delta d$,
+the corresponding target error is $-h\,\delta d$. Smaller $h$ attenuates that
+particular error source. This motivates a hypothesis; it does not prove that
+all short intervals are easier, or that a curriculum improves final FID.
+
+\begin{center}
+ \includegraphics[width=\linewidth]{curriculum_illustration.pdf}
+ \par\small\textit{An illustrative staged sampling curriculum, with 20\%
+ exploration. This picture explains the concept; it is not the measured gate
+ sequence or the exact progressive schedule used in our experiments.}
+\end{center}
+
+\subsection{The two curricula actually used in our project}
+The \textbf{progressive} variant changes bin probabilities smoothly. For
+training fraction $\tau=k/K$, its unnormalized weights are
+\[
+ w_i(\tau)=\tau+2(1-\tau)(1-0.75b_i),\qquad
+ p_i(\tau)=\frac{w_i(\tau)}{\sum_j w_j(\tau)}.
+\]
+The factor $0.75b_i$ is the mean of $U[b_i/2,b_i]$.
+Initially, the shortest and longest bins receive approximately $0.269$ and
+$0.070$ probability. At the end all bins receive $0.2$.
+
+The \textbf{adaptive} variant uses held-out diagnostic probes. With active
+level $L$ and exploration $\eta=0.2$,
+\[
+ p_i=\frac{\eta}{5}
+       +\frac{1-\eta}{L+1}\mathbf 1_{\{i\leq L\}}.
+\]
+It promotes $L$ after repeated probes pass diagonal-fit and composition
+thresholds. This is a heuristic controller, not a certified error estimator.
+Our implementation changes the interval distribution; it does not implement
+AlphaFlow's alpha-dependent regression target.
+
+\subsection{Consistency is useful, but is not correctness}
+Define a learned backward map
+$F_{r\leftarrow t}(z)=z-(t-r)u_\theta(z,r,t)$.
+A composition diagnostic compares
+\begin{equation}
+ \Delta_{\mathrm{comp}}
+ =\frac{\norm{F_{r\leftarrow t}(z)
+       -F_{r\leftarrow s}(F_{s\leftarrow t}(z))}^2/d}{(t-r)^2},
+ \qquad s=(r+t)/2.
+ \label{eq:defect}
+\end{equation}
+Small disagreement means one jump and two jumps agree. It does not show
+that either reaches the correct distribution.
+
+For example, $u_\theta\equiv0$ makes every map the identity, so the composition
+defect is exactly zero. In the Gaussian example it fails the diagonal
+velocity at $(z,t)=(1,1)$, where the correct velocity is $1$. The extra
+diagonal-fit gate addresses this obvious failure, but does not prove global
+reliability of the learned shortcuts.
+
+\topic{Related methods: exactly which equations change?}\label{sec:related}
+The following equations describe the methods, not additional baselines already
+implemented in our project. Unless stated otherwise, losses below use plain
+squared error so the mathematical differences remain visible. Published
+weighting, time sampling, guidance, and architecture choices are additional
+parts of a full reproduction.
+
+\subsection{Shortcut Models: finite composition instead of a JVP}
+Let $\bar\theta$ denote an EMA teacher. For a desired interval $[r,t]$, put
+$s=(r+t)/2$ and $h=t-r$. Two teacher half steps produce
+\begin{align}
+ a&=u_{\bar\theta}(z_t,s,t),\\
+ z_s&=z_t-\frac h2 a,\\
+ b&=u_{\bar\theta}(z_s,r,s).
+\end{align}
+The full displacement is $(h/2)a+(h/2)b$. Therefore the average velocity
+target for the full interval is
+\begin{equation}\label{eq:shortcut}
+ y_{\mathrm{SC}}=\sg\!\left(\frac{a+b}{2}\right),\qquad
+ \mathcal L_{\mathrm{SC,boot}}
+ =\E\norm{u_\theta(z_t,r,t)-y_{\mathrm{SC}}}^2.
+\end{equation}
+This is the binary composition rule behind Shortcut Models~\cite{shortcut}.
+Crucially, the second teacher input is its \textbf{predicted intermediate
+state}, not a new interpolation toward the paired training image.
+
+Bootstrap consistency alone permits incorrect solutions. A second part of
+the batch is grounded with ordinary FM supervision at zero step length:
+\[
+ \mathcal L_{\mathrm{SC,base}}
+ =\E\norm{u_\theta(z_t,t,t)-(\epsilon-x)}^2.
+\]
+The paper uses discrete dyadic step lengths, with a 128-step finest grid,
+and samples compatible grid times. Smallest-step teacher queries use the
+zero-step prediction as the base. Its reported batch allocation is 75\%
+empirical FM targets and 25\% bootstrap targets; the training recipe uses
+EMA targets. The EMA update is
+$\bar\theta\leftarrow\beta\bar\theta+(1-\beta)\theta$.
+
+\begin{idea}{Difference from MeanFlow and from our project}
+MeanFlow enforces a differential identity using an input JVP. Shortcut Models
+uses finite two-step composition as a \textbf{training target}.
+Our function that measures composition defect only evaluates a diagnostic:
+it does not contribute this bootstrap regression loss.
+\end{idea}
+
+\subsection{AlphaFlow: change the intermediate state and the target}
+AlphaFlow introduces a consistency-step ratio $\alpha\in(0,1]$~\cite{alphaflow}.
+With $h=t-r$, define
+\begin{align}
+ s&=\alpha r+(1-\alpha)t=t-\alpha h,\\
+ z_s&=z_t-\alpha h\,\widetilde v,\\
+ y_\alpha&=\alpha\widetilde v
+           +(1-\alpha)u_{\bar\theta}(z_s,r,s).
+ \label{eq:alpha_target}
+\end{align}
+The signs here follow backward generation and Algorithm~1 of the paper.
+The shift velocity $\widetilde v$ specifies how the intermediate state is
+estimated. In AlphaFlow's chosen setting it is the sampled $\vc$; the stopped
+teacher uses current network values rather than an EMA teacher.
+
+The theoretical unweighted objective includes an important scale factor:
+\begin{equation}\label{eq:alpha_loss}
+ \mathcal L_\alpha
+ =\E\left[\frac1\alpha
+   \norm{u_\theta(z_t,r,t)-\sg(y_\alpha)}^2\right].
+\end{equation}
+Three cases expose its relationship to the preceding methods:
+\begin{enumerate}
+\item $\alpha=1$: $s=r$ and $y_\alpha=\vc$. This is \emph{trajectory}
+FM: predict the sampled instantaneous velocity while also supplying $r$.
+It is not yet direct supervision of the average velocity.
+\item $\alpha=1/2$, \emph{if} $\widetilde v=u_{\bar\theta}(z_t,s,t)$:
+the target is the average of two teacher half steps, as in
+\eqref{eq:shortcut}. Setting $\alpha=1/2$ while retaining
+$\widetilde v=\vc$ does not by itself reproduce Shortcut Models.
+\item $\alpha\downarrow0$, with $\widetilde v=\vc$ and a teacher numerically
+equal to the current network: the stopped-target gradient approaches the
+MeanFlow semi-gradient. At exactly zero, the implementation uses the JVP
+MeanFlow branch.
+\end{enumerate}
+
+\subsubsection*{Derive the small-alpha connection}
+For this calculation hold teacher parameters fixed during differentiation
+but equal in value to $\theta$. Define
+$d_\theta=J_z u_\theta\,\vc+\partial_tu_\theta$. A Taylor expansion gives
+\[
+ u_{\bar\theta}(z_t-\alpha h\vc,r,t-\alpha h)
+ =u_\theta(z_t,r,t)-\alpha h d_\theta+O(\alpha^2).
+\]
+Consequently, with $e_{\mathrm{MF}}=u_\theta-\vc+h d_\theta$,
+\begin{equation}
+ e_\alpha=u_\theta-y_\alpha
+ =\alpha e_{\mathrm{MF}}+O(\alpha^2).
+ \label{eq:alpha_error}
+\end{equation}
+Although the forward loss value is
+$\alpha^{-1}\norm{e_\alpha}^2
+ =\alpha\norm{e_{\mathrm{MF}}}^2+O(\alpha^2)$ and tends to zero, its
+\emph{stopped-target} derivative is
+\begin{equation}\label{eq:alpha_grad}
+ \nabla_\theta^{\mathrm{sg}}\ell_\alpha
+ =\frac{2}{\alpha}(\partial_\theta u_\theta)^\top e_\alpha
+ \longrightarrow
+ 2(\partial_\theta u_\theta)^\top e_{\mathrm{MF}}.
+\end{equation}
+The target's derivative is excluded. Differentiating
+$\alpha\norm{e_{\mathrm{MF}}}^2$ as an ordinary parameter-dependent expression
+would therefore analyze a different backward pass.
+
+\begin{careful}{A gradient limit, with explicit assumptions}
+The argument uses plain squared error, the $1/\alpha$ prefactor, and a teacher
+that is stopped but numerically equal to the current prediction. Teacher lag,
+adaptive weights, or a different scaling require separate analysis.
+The statement is not equality of raw loss values.
+\end{careful}
+
+\subsubsection*{The curriculum in AlphaFlow}
+Using a decreasing $\alpha(k)$ changes the \emph{target}, not merely the
+probability of selecting an interval. A sigmoid schedule can be written
+\[
+ \alpha_{\mathrm{raw}}(k)
+ =1-\sigma\!\left(
+  \gamma\frac{k-(k_s+k_e)/2}{k_e-k_s}\right).
+\]
+The paper uses $\gamma=25$ and clamps sufficiently near 1 or 0, with threshold
+$\eta=0.005$. It starts with trajectory FM, transitions through intermediate
+targets, and ends with MeanFlow. The paper also introduces an alpha-dependent
+adaptive weight, reported as
+$\omega=\alpha/(\norm{\Delta}^2+c)$ in its practical metric discussion.
+That weighting and the exact-zero JVP branch are additional details; they
+should not be inferred from the unweighted limit alone.
+
+\subsection{iMF: predict the velocity used as the JVP tangent}
+Original MeanFlow uses the \emph{sampled} velocity $\vc$ inside its JVP.
+Improved Mean Flows (iMF) instead estimates the \emph{marginal} instantaneous
+velocity~\cite{imf}. A minimal choice reuses the diagonal:
+\begin{equation}
+ \widehat v_\theta(z_t,t)=u_\theta(z_t,t,t).
+ \label{eq:imf_v}
+\end{equation}
+Use that estimate as the state tangent:
+\begin{align}
+ \widehat d_\theta
+ &=\JVP_{u_\theta}((z_t,r,t);(\widehat v_\theta,0,1)),\\
+ V_\theta(z_t,r,t)
+ &=u_\theta(z_t,r,t)+(t-r)\sg(\widehat d_\theta),\\
+ \mathcal L_{\mathrm{iMF}}
+ &=\E\norm{V_\theta(z_t,r,t)-(\epsilon-x)}^2.
+ \label{eq:imf}
+\end{align}
+This still predicts average velocity at inference. $V_\theta$ is a
+training-time compound prediction of instantaneous velocity, not a new
+network required during sampling.
+
+\subsubsection*{What changed beyond algebraic rearrangement?}
+Moving the derivative term to the prediction side is not enough by itself.
+The original MeanFlow loss can already be written numerically as
+\[
+ \norm{u_\theta+h\sg(\JVP(u_\theta;\vc))-\vc}^2,
+\]
+with the same stopped-target semi-gradient. The substantive change in iMF
+is replacing the sampled tangent $\vc$ by the predicted tangent
+$\widehat v_\theta$. The predictor no longer receives its regression label
+as an additional input through the JVP.
+
+For fixed network values, $V_\theta$ depends only on the observed state and
+times. The ordinary conditional-regression decomposition therefore gives
+\begin{equation}
+ \E[\norm{V_\theta-\vc}^2\mid z,r,t]
+ =\norm{V_\theta-v}^2+
+   \E[\norm{\vc-v}^2\mid z,t].
+ \label{eq:imf_decomp}
+\end{equation}
+The second term is independent of the predictor. The retained stop-gradient
+still defines a semi-gradient backward pass; the forward regression identity
+does not remove that optimization choice.
+
+\subsubsection*{Why the tangent's variance matters}
+At fixed inputs, write $\vc=v+\xi$, with conditional covariance $\Sigma$.
+The JVP noise from the sampled tangent is $J_z u_\theta\,\xi$, with covariance
+\[
+ J_z u_\theta\,\Sigma\,(J_z u_\theta)^\top.
+\]
+Some directions can be amplified by the Jacobian. iMF trades this sampled
+tangent noise for an estimated marginal velocity, which introduces its own
+approximation error. Appendix~\ref{app:variance} gives a fuller residual
+decomposition; it is not a universal guarantee that iMF wins on every model.
+
+\subsubsection*{Auxiliary head and guidance}
+An optional separate velocity head shares most of the backbone and receives
+an FM loss,
+\[
+ \mathcal L_{\mathrm{aux}}
+ =\E\norm{\widehat v_\psi(z_t,t)-(\epsilon-x)}^2.
+\]
+It supplies the JVP tangent during training and is not used for generation.
+The diagonal-reuse variant adds no parameters, but still needs an additional
+velocity prediction; no extra parameters does not mean no extra computation.
+
+iMF also extends classifier-free guidance (CFG). A guided instantaneous field
+is conventionally
+\[
+ v_w=w\,v(z,t\mid c)+(1-w)v(z,t\mid\varnothing).
+\]
+The original guided MeanFlow recipe fixes its effective guidance scale during
+training. iMF conditions the average-velocity model on guidance settings,
+including scale and optionally an active time interval, allowing choices at
+inference within the trained setting. This is separate from the unconditional
+objective in~\eqref{eq:imf}. Backbone conditioning changes are another part of
+the full published method.
+
+\subsection{Progressive MeanFlow weighting: retain the target, reweight gaps}
+Kim et al.~\cite{kim} retain the MeanFlow target but modify the learning
+emphasis. With progress $\tau=k/K$, their gap weighting can be written
+\begin{equation}\label{eq:kim}
+ \beta(h,\tau)=\tau+\lambda(1-\tau)(1-h),\qquad
+ \lambda=\frac{1}{\E_{q_0}[1-h]}.
+\end{equation}
+Short gaps are emphasized initially; the weight becomes one at completion.
+They also accelerate learning of the diagonal instantaneous field through
+time sampling and time-dependent loss weighting. Here \emph{accelerate}
+means speed up learning, not introduce a physical acceleration field.
+
+Our progressive bin schedule follows the same short-to-long motivation, but
+uses bin means, a different base sampler, and normalized bin probabilities.
+It omits their separate instantaneous-velocity training accelerations.
+Weighting and resampling can have equivalent expectations when
+$q'\propto\beta q_0$ with the same support and per-example loss, up to a
+normalizing factor. Those conditions should be checked; shared motivation
+does not establish implementation equivalence.
+
+\subsection{Consistency Models, rectified flow, and DDPM: a short bridge}
+\textbf{Consistency Models} learn an endpoint map
+$f_\theta(z_t,t)\approx z_0$ that is constant along a trajectory:
+\begin{equation}\label{eq:cm}
+ f(z_t,t)=f(z_s,s),\qquad f(z_0,0)=z_0.
+\end{equation}
+An abstract consistency loss is
+$\E\,d(f_\theta(z_t,t),\sg(f_{\bar\theta}(z_s,s)))$, with a boundary-preserving
+parameterization. How the pair $(z_s,z_t)$ is constructed separates training
+from distillation~\cite{cm}. Original formulations often use a small positive
+minimum noise instead of exactly zero. The displayed equations use the
+idealized zero-noise boundary.
+
+For an exact average field, the endpoint map is
+$f(z_t,t)=z_t-tu(z_t,0,t)$. MeanFlow additionally permits arbitrary
+destination $r$, rather than only the endpoint $r=0$.
+
+\textbf{Rectified flow / reflow} changes endpoint couplings to make paths easier
+to integrate~\cite{rf}. In our direction of time, sample noise $\epsilon$,
+obtain $\widetilde x=\Phi^{\mathrm{old}}_{0\leftarrow1}(\epsilon)$ using an
+existing flow, and fit a new instantaneous field with
+\begin{equation}\label{eq:reflow}
+ \E\norm{v_{\mathrm{new}}((1-t)\widetilde x+t\epsilon,t)
+                   -(\epsilon-\widetilde x)}^2.
+\end{equation}
+The paired endpoints now follow the old model's coupling. This differs from
+MeanFlow's direct average-field objective. Reflow needs an existing generator;
+basic rectified-flow training can start from independent pairs.
+
+\textbf{DDPM} instead uses a discrete Gaussian corruption process~\cite{ddpm}.
+Using discrete index $n$ to avoid confusing its schedule with AlphaFlow,
+\[
+ x_n=\sqrt{\bar a_n}\,x_0+\sqrt{1-\bar a_n}\,\epsilon,\qquad
+ \bar a_n=\prod_{j=1}^n a_j,
+\]
+\begin{equation}\label{eq:ddpm}
+ \mathcal L_{\epsilon}
+ =\E\norm{\epsilon_\theta(x_n,n)-\epsilon}^2.
+\end{equation}
+For $a_n=1-\beta_n$, a standard reverse update has mean
+\[
+ \mu_\theta(x_n,n)
+ =\frac{1}{\sqrt{a_n}}
+  \left(x_n-\frac{\beta_n}{\sqrt{1-\bar a_n}}
+                  \epsilon_\theta(x_n,n)\right),
+\]
+and may add reverse-process noise. Its basic parameterization is a
+noise/denoising prediction used repeatedly, rather than an interval-conditioned
+average velocity. Diffusion and flow formulations can be related through
+probability-flow dynamics; their displayed training objectives and sampling
+recipes should still be distinguished.
+
+\topic{A comparison map and the implications for our project}\label{sec:audit}
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.16}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{23mm}YYY@{}}
+\toprule
+Method & Main learned quantity & Distinctive training signal & Main mechanism\\
+\midrule
+FM & Instantaneous $v_\theta(z,t)$ & Sampled $\epsilon-x$ & Numerically integrate velocity.\\
+MeanFlow & Average $u_\theta(z,r,t)$ & Stopped identity target with sampled-tangent JVP & Learn an interval displacement.\\
+Shortcut & Step-conditioned average velocity & Two EMA teacher half steps plus FM base & Finite recursive composition.\\
+AlphaFlow & Average-field parameterization & Alpha-dependent intermediate target & Change objective from trajectory FM toward MeanFlow.\\
+iMF & Average field plus diagonal/head velocity & Velocity regression with predicted-tangent JVP & Replace the JVP's sampled tangent.\\
+Kim et al. & MeanFlow fields & Progressive gap weights and accelerated $v$ learning & Change optimization emphasis.\\
+Our adaptive variant & MeanFlow average field & Same identity target; probe-dependent gap probabilities & Heuristic interval-exposure control.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Which parts our completed experiments actually tested}
+The existing image experiments compare four settings:
+ordinary FM, the MeanFlow objective with fixed project gap probabilities,
+progressive probabilities, and adaptive probabilities. The second through
+fourth share the same basic target and small backbone.
+
+Shortcut Models, AlphaFlow, and iMF were not implemented or evaluated.
+Discussing their mathematics here does not add them to the measured baseline
+table. They were not excluded by a demonstrated incompatibility with our GPU.
+Their objectives can be studied on a small common backbone; reproducing
+published large-model configurations is a separate compute commitment.
+
+\subsection{Original MeanFlow recipe versus our adaptation}
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{29mm}YY@{}}
+\toprule
+Component & Published CIFAR recipe & Completed project setting\\
+\midrule
+U-Net & Approximately 55M parameters & 744,067 parameters\\
+Time sampling & Ordered logit-normal pair & Continuous project gap bins\\
+Off-diagonal ratio & 75\% & 75\%\\
+Adaptive error & Squared-error sum, $p=0.75$ & Per-dimension mean, $p=0.5$\\
+Optimizer & Adam, $6\cdot10^{-4}$ & AdamW, $2\cdot10^{-4}$\\
+Batch / updates & 1024 / 800K & 64 / 50K\\
+Warm-up & 10K updates & None\\
+EMA / dropout & 0.99995 / 0.2 & 0.999 / 0\\
+Augmentation & Published pipeline & None\\
+Generated FID count & 50K & 10K against official test10K\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The smaller model and shorter budget bounded the experiment's runtime.
+They were not established as the largest configuration the 4090 could run.
+The other changed hyperparameters were prototype choices, not validated
+improvements over the reference recipe.
+
+\subsection{What would distinguish an algorithm comparison from a curriculum ablation?}
+For a curriculum ablation, keep backbone, target, optimizer, train/test data,
+and evaluation fixed, then change only the sampling or weighting schedule.
+Include the original MeanFlow sampler as a control if the claim concerns
+improvement over original MeanFlow.
+
+For a comparison with published algorithms, implement each distinctive target,
+teacher rule, gradient stop, and time sampler; check them against pinned
+reference code or analytic limiting cases. Report both equal-update and
+compute-aware comparisons when training costs differ. A common small backbone
+isolates objectives, but is still not a reproduction of full paper results.
+
+\begin{idea}{How to read the current evidence}
+Our results concern the behavior of the implemented objectives and curricula
+under a small training recipe. They do not rank MeanFlow, Shortcut Models,
+AlphaFlow, and iMF as published methods. Mathematical correctness checks,
+visual sample quality, and independent evaluation are different kinds of evidence.
+\end{idea}
+
+\topic{Check your understanding}\label{sec:questions}
+Try answering these before reading Appendix~\ref{app:answers}.
+\begin{enumerate}[itemsep=8pt]
+\item If a conditional training path is straight, why can one-step Euler on
+the marginal field still fail?
+\item In $u(z_t,r,t)$, what is held fixed when taking the derivative used by
+the MeanFlow identity? If the network embeds $h=t-r$, does $h$ change?
+\item What dimensions does the full input Jacobian have for a
+3072-dimensional image? What dimensions does its JVP output have?
+\item Does stopping target gradients eliminate the input derivative needed
+to construct the target?
+\item Why can a zero composition defect be insufficient evidence of a good
+generator? Give an explicit field as a counterexample.
+\item Does reducing an adaptive squared-error loss by mean instead of sum
+have only a constant-factor effect when its additive constant is unchanged?
+\item What extra condition makes the AlphaFlow target at $\alpha=1/2$
+equal the two-half-step Shortcut target?
+\item Why is rewriting MeanFlow as velocity regression not, by itself, iMF?
+\item Does a curriculum imply that image generation must use multiple steps?
+\end{enumerate}
+
+\begin{idea}{The complete MeanFlow argument in five lines}
+\[
+ \dot z_t=v(z_t,t),\qquad
+ (t-r)u=\int_r^t v(z_\tau,\tau)d\tau.
+\]
+\[
+ u+(t-r)\Dt u=v,\qquad
+ \Dt u=\JVP_u((z,r,t);(v,0,1)).
+\]
+\[
+ \text{Train with }\sg[\vc-(t-r)\Dt u_\theta],
+ \qquad \text{sample with }z_r=z_t-(t-r)u_\theta.
+\]
+The exact identity, its sampled training approximation, and its numerical
+implementation are separate layers of the explanation.
+\end{idea}
+
+\appendix
+\topic{Optional: conditional noise, semi-gradients, and iMF}\label{app:variance}
+This appendix supplies an independent derivation of the variance distinction.
+It assumes plain squared error, fixes $(z,r,t)$ and the network values, and
+treats the time sampler as independent of the hidden data--noise pair
+conditional on $t$. Robust weights are not included.
+
+Let
+\[
+ \vc=v+\xi,\quad \E[\xi\mid z,t]=0,\quad
+ \E[\xi\xi^\top\mid z,t]=\Sigma,
+\]
+and abbreviate $A=J_z u_\theta$, $b=\partial_t u_\theta$, $h=t-r$.
+The original MeanFlow forward residual is
+\begin{align}
+ e_{\mathrm{MF}}
+ &=u_\theta+h(A\vc+b)-\vc\notag\\
+ &=\underbrace{u_\theta+h(Av+b)-v}_{\bar e}
+      +(hA-I)\xi.
+\end{align}
+Using the vanishing conditional mean of $\xi$ gives
+\begin{equation}\label{eq:mf_variance}
+ \E[\norm{e_{\mathrm{MF}}}^2\mid z,r,t]
+ =\norm{\bar e}^2+
+   \tr\!\left((hA-I)\Sigma(hA-I)^\top\right).
+\end{equation}
+The covariance term depends on the network through $A$. Therefore the raw
+conditional loss is not generally marginal squared error plus a
+network-independent constant, unlike ordinary FM.
+
+This calculation does \textbf{not} mean the implemented MeanFlow update
+differentiates the trace term. Its target is stopped. If
+$G=\partial_\theta u_\theta(z,r,t)$, the unweighted semi-gradient is
+\[
+ g_{\mathrm{MF}}=2G^\top e_{\mathrm{MF}},\qquad
+ \E[g_{\mathrm{MF}}\mid z,r,t]=2G^\top\bar e.
+\]
+The target-expectation argument can thus remain correct even when the raw
+loss's variance term depends on the network. Meanwhile, gradient noise
+contains the factor $(hA-I)\xi$. A meaningful analysis must specify both
+the forward objective and the backward graph.
+
+For iMF, use a prediction $\widehat v(z,t)$ independent of the particular
+hidden pair and define
+\[
+ V_\theta=u_\theta+h\,\sg(A\widehat v+b).
+\]
+For fixed network values its residual is
+$V_\theta-\vc=(V_\theta-v)-\xi$, giving
+\begin{equation}
+ \E[\norm{V_\theta-\vc}^2\mid z,r,t]
+ =\norm{V_\theta-v}^2+\tr(\Sigma).
+\end{equation}
+This forward noise term no longer depends on $A$. The tangent estimate can
+still be wrong, the predictor changes during learning, and robust weighting
+or finite-sample training introduces further effects. This distinction
+explains the motivation without asserting a blanket convergence or
+performance theorem.
+
+\subsection*{The same distinction in our scalar Gaussian example}
+At $(z,r,t)=(1,0,1)$, the exact average field has
+$u=-1$, $A=\partial_z u=-1$, and $b=\partial_tu=3$.
+Conditioning on the noise endpoint $\epsilon=1$ leaves
+$\vc=1-x$, with $v=1$ and conditional variance $\Sigma=4$.
+Original MeanFlow's residual is $2-2\vc=2x$, so its conditional mean is zero
+but its expected squared residual is $16$.
+With the exact marginal tangent, iMF's compound prediction is
+$V=-1+(-1\cdot1+3)=1$. Its residual is $1-\vc=x$, with expected square $4$.
+
+Thus a nonzero sampled training loss can coexist with an exact average
+field. The numbers illustrate conditional training noise, not a guaranteed
+fourfold gain for a learned model.
+
+\clearpage
+\topic{Short answers and numerical verification}\label{app:answers}
+\begin{enumerate}[itemsep=5pt]
+\item Different pairs overlap at a noisy state; marginalization produces a
+different ODE. In the Gaussian example, exact one-step Euler maps every
+sample to zero.
+\item Hold $r$ fixed. Both $t$ and $h=t-r$ increase at unit rate.
+\item The Jacobian is $3072\times3074$; a single JVP has 3072 output entries.
+The full matrix need not be materialized.
+\item No. Compute the input JVP first; stop its target's parameter-gradient
+path for optimization.
+\item $u\equiv0$ gives identity maps and exact composition, while failing to
+transport a different prior into the target distribution.
+\item No. Equation~\eqref{eq:loss_scale} requires rescaling the additive constant
+as well to relate the losses by a global factor, with the same exponent.
+\item The intermediate shift must use the first teacher half-step prediction,
+not the sampled conditional velocity. Teacher and sampling details also matter.
+\item iMF changes the JVP tangent to a predicted marginal velocity.
+Algebraically moving the same sampled-tangent term changes no mechanism.
+\item No. A training schedule and inference step count are separate choices.
+\end{enumerate}
+
+\subsection*{What was checked while preparing this tutorial}
+The accompanying \texttt{verify\_math.py} runs on CPU in float64.
+It checks eleven groups of calculations: the Gaussian MeanFlow identity;
+its exact one-step endpoint; exact flow composition; an explicit vector JVP
+against an analytic result and central finite differences; stopped versus
+unstopped parameter gradients; AlphaFlow's semi-gradient limit; half-step
+endpoint composition; both conditional covariance decompositions; adaptive
+sum/mean scaling; and the zero-field consistency counterexample.
+
+For the scalar function
+\[
+ u_\theta(z,r,t)=
+ \theta(z^2+0.3r+0.2t^2)+0.1zt
+\]
+at $\theta=0.6,z=0.8,r=0.15,t=0.9,\vc=-0.4$, the MeanFlow semi-gradient
+is $1.5029168$. The unweighted AlphaFlow calculation gives:
+\begin{center}
+\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$\alpha$ & Raw $\ell_\alpha$ & Semi-gradient & Absolute gradient error\\
+\midrule
+$10^{-2}$ & $7.87035\cdot10^{-3}$ & $1.502831931$ & $8.49\cdot10^{-5}$\\
+$10^{-4}$ & $7.87123\cdot10^{-5}$ & $1.502915785$ & $1.01\cdot10^{-6}$\\
+$10^{-6}$ & $7.87124\cdot10^{-7}$ & $1.502916790$ & $9.93\cdot10^{-9}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The raw loss tends to zero while the semi-gradient approaches a nonzero
+limit, exactly as the derivation predicts. These are small analytic checks,
+not evaluations of trained Shortcut, AlphaFlow, or iMF generators.
+
+\clearpage
+\section*{References and source map}
+\addcontentsline{toc}{section}{References and source map}
+The prose, illustrations, worked examples, and supplementary derivations in
+this tutorial are original explanatory material. Method definitions and
+configuration facts are attributed below. No figures or long passages are
+copied from the papers. Equations are normalized to data at time 0 and noise
+at time 1. Pinning versions matters when comparing implementation details.
+
+\begin{thebibliography}{99}
+\small
+\raggedright
+\bibitem{meanflow}
+Z. Geng, M. Deng, X. Bai, J. Z. Kolter, and K. He.
+\emph{Mean Flows for One-step Generative Modeling}.
+arXiv:2505.13447v1, 2025.
+Sections 3--4; Appendix A (CIFAR recipe), B.2 (adaptive weights), and B.3
+(identity sufficiency).
+\url{https://arxiv.org/html/2505.13447v1}.
+
+\bibitem{mfcode}
+MeanFlow authors (Gsunshine repository).
+\emph{Mean Flows: PyTorch + GPU Implementation}.
+Reference commit \texttt{1f6d72d94247c8fdeb89489acca1a8007a6baf6c}.
+The README explains the separate no-grad JVP option; the loss sums over
+image dimensions. The original paper experiments used JAX/TPU.
+\url{https://github.com/Gsunshine/py-meanflow}.
+
+\bibitem{mfsampler}
+MeanFlow authors. Original CIFAR sampler and launch configuration, same commit:
+\texttt{meanflow/models/time\_sampler.py}, version \texttt{v0}, and
+\texttt{meanflow/scripts/cifar10\_v0.sh}.
+\href{https://github.com/Gsunshine/py-meanflow/blob/1f6d72d94247c8fdeb89489acca1a8007a6baf6c/meanflow/models/time_sampler.py}{Pinned version-0 time sampler}.
+
+\bibitem{fm}
+Y. Lipman, R. T. Q. Chen, H. Ben-Hamu, M. Nickel, and M. Le.
+\emph{Flow Matching for Generative Modeling}. ICLR, 2023.
+Conditional and marginal velocity matching.
+\url{https://arxiv.org/abs/2210.02747}.
+
+\bibitem{guide}
+Y. Lipman et al. \emph{Flow Matching Guide and Code}.
+arXiv:2412.06264, 2024.
+Background on probability paths, continuity equations, and conditional
+expectation constructions.
+\url{https://arxiv.org/abs/2412.06264}.
+
+\bibitem{shortcut}
+K. Frans, D. Hafner, S. Levine, and P. Abbeel.
+\emph{One Step Diffusion via Shortcut Models}.
+arXiv:2410.12557v3, 2025.
+Section 3, Algorithms 1--2, and Appendix B.
+The paper uses noise at time 0, opposite to this tutorial.
+\url{https://arxiv.org/html/2410.12557v3}.
+
+\bibitem{alphaflow}
+H. Zhang, A. Siarohin, W. Menapace, M. Vasilkovsky, S. Tulyakov,
+Q. Qu, and I. Skorokhodov.
+\emph{AlphaFlow: Understanding and Improving MeanFlow Models}.
+arXiv:2510.20771v1, 2025.
+Section 4, Eq. (8), Algorithms 1--2; Appendix D.2 (unification) and G.2
+(adaptive loss). The small-alpha discussion distinguishes forward loss
+values from stopped-target gradients.
+\url{https://arxiv.org/html/2510.20771v1}.
+
+\newpage
+\bibitem{imf}
+Z. Geng, Y. Lu, Z. Wu, E. Shechtman, J. Z. Kolter, and K. He.
+\emph{Improved Mean Flows: On the Challenges of Fastforward Generative Models}.
+arXiv:2512.02012v2, 2026.
+Section 4.1, Algorithm 1, Section 4.2, and the auxiliary-head appendix.
+\url{https://arxiv.org/html/2512.02012v2}.
+
+\bibitem{kim}
+J.-Y. Kim et al.
+\emph{Understanding, Accelerating, and Improving MeanFlow Training}.
+arXiv:2511.19065v2, 2026.
+Section 5 and Appendix B. The paper's progress variable decreases from
+1 to 0; Eq.~\eqref{eq:kim} rewrites it with increasing progress.
+\url{https://arxiv.org/html/2511.19065v2}.
+
+\bibitem{bengio}
+Y. Bengio, J. Louradour, R. Collobert, and J. Weston.
+\emph{Curriculum Learning}. ICML, 2009.
+\url{https://ronan.collobert.com/pub/2009_curriculum_icml.pdf}.
+
+\bibitem{cm}
+Y. Song, P. Dhariwal, M. Chen, and I. Sutskever.
+\emph{Consistency Models}. ICML, 2023.
+Endpoint consistency and boundary-preserving parameterization.
+\url{https://proceedings.mlr.press/v202/song23a.html}.
+
+\bibitem{rf}
+X. Liu, C. Gong, and Q. Liu.
+\emph{Flow Straight and Fast: Learning to Generate and Transfer Data
+with Rectified Flow}. arXiv:2209.03003, 2022.
+\url{https://arxiv.org/abs/2209.03003}.
+
+\bibitem{ddpm}
+J. Ho, A. Jain, and P. Abbeel.
+\emph{Denoising Diffusion Probabilistic Models}. NeurIPS, 2020.
+Forward corruption, noise-prediction objective, and reverse mean.
+\url{https://arxiv.org/abs/2006.11239}.
+\end{thebibliography}
+
+\subsection*{Local implementation facts and reproducible source}
+The project-specific statements were checked against
+\path{src/shortcuts/flow.py},
+\path{src/shortcuts/curriculum.py},
+\path{src/shortcuts/train.py},
+\path{configs/cifar10.json}, and
+\path{docs/method_fidelity_audit.md}.
+The editable tutorial, four vector figures, figure generator, mathematical
+checks, and build instructions are supplied together. No model training or
+dataset download is needed to rebuild this PDF.
+\end{document}

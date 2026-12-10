@@ -1,0 +1,9 @@
+{
+  "dataset": "gmm", "method": "meanflow", "seed": 0, "split_seed": 2026,
+  "device": "cpu", "threads": 1, "steps": 4000, "batch_size": 256,
+  "learning_rate": 0.001, "weight_decay": 0.0001, "ema_decay": 0.99,
+  "loss_power": 0.5, "diagonal_fraction": 0.25,
+  "probe_interval": 200, "probe_size": 128, "log_interval": 100,
+  "checkpoint_interval": 1000,
+  "model": {"kind": "mlp", "shape": [2], "hidden": 128, "depth": 3}
+}

@@ -1,0 +1,49 @@
+# Local datasets, experiment outputs, and preserved historical material
+/data/
+/results/
+/output/
+/tmp/
+/local_archive/
+/.superpowers/
+/docs/superpowers/
+
+# Python environments, build products, and caches
+.venv*/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.tox/
+.coverage*
+htmlcov/
+
+# Model weights and transient logs
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.log
+
+# Machine-specific settings and credentials
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/
+.vscode/
+
+# Rebuilt tutorial artifacts (the small source figures are versioned)
+/docs/meanflow_tutorial/meanflow_tutorial.pdf
+/docs/meanflow_tutorial/math_verification.json
+/docs/meanflow_tutorial/validation.json
+*.aux
+*.fdb_latexmk
+*.fls
+*.out
+*.toc
+*.xdv
